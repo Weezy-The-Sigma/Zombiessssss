@@ -42,6 +42,28 @@ small{opacity:.8;display:block;margin-top:8px}#vg{position:fixed;inset:0;pointer
 <div id="cols"><div><h3>Weapons (360)</h3><div id="tt"></div><div id="wl"></div></div><div><h3>Upgrades</h3><div id="ul"></div></div></div>
 <button id="cl">Close (E)</button></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mqtt@4.3.7/dist/mqtt.min.js"></script>
+<script>
+(function(){if(window.claude&&window.claude.use)return;
+/* Online multiplayer shim: same "room" API the game expects, relayed through a free public MQTT broker (no account needed). */
+var URLS=['wss://broker.emqx.io:8084/mqtt','wss://broker.hivemq.com:8884/mqtt'];
+window.claude={use:async function(n){return n==='room'?{join:async function(name){
+var id=Math.random().toString(36).slice(2,10),base='zfps-v1/'+name+'/',own={},map={},cb=[],cl=null,ok=false;
+function sendOwn(){if(cl&&ok)try{cl.publish(base+id,JSON.stringify(own))}catch(e){}}
+function conn(i){var c=mqtt.connect(URLS[i],{reconnectPeriod:2000,connectTimeout:6000,clean:true});
+c.on('connect',function(){if(cl&&cl!==c)return;cl=c;ok=true;c.subscribe(base+'#');sendOwn()});
+c.on('message',function(t,p){var k=t.slice(base.length);if(k===id)return;var s=p.toString();if(!s){delete map[k];return}try{map[k]={p:JSON.parse(s),t:Date.now()};cb.forEach(function(f){f()})}catch(e){}});
+c.on('error',function(){});
+setTimeout(function(){if(!ok&&!cl&&i+1<URLS.length){try{c.end(true)}catch(e){}conn(i+1)}},7000)}
+if(window.mqtt)conn(0);
+await new Promise(function(r){var t=0,iv=setInterval(function(){t+=100;if(ok||t>8000){clearInterval(iv);r()}},100)});
+setInterval(sendOwn,1000);
+addEventListener('beforeunload',function(){if(cl&&ok)try{cl.publish(base+id,'')}catch(e){}});
+return{onPeers:function(f){cb.push(f)},
+presence:async function(patch){for(var k in patch){if(patch[k]===null)delete own[k];else own[k]=patch[k]}sendOwn()},
+peers:function(){var a=[{peer:id,isMe:true,sameTab:true,kind:'viewer',presence:own}],now=Date.now();
+for(var k in map){if(now-map[k].t>4000){delete map[k];continue}a.push({peer:k,isMe:false,sameTab:false,kind:'viewer',presence:map[k].p})}return a}}}}:null}}})();
+</script>
 <script>
 const $=id=>document.getElementById(id),clamp=(v,a,b)=>Math.max(a,Math.min(b,v)),num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
 const sc=new THREE.Scene();const sk=document.createElement('canvas');sk.width=2;sk.height=256;const g2=sk.getContext('2d'),gg=g2.createLinearGradient(0,0,0,256);gg.addColorStop(0,'#05070f');gg.addColorStop(.6,'#142238');gg.addColorStop(1,'#2a3548');g2.fillStyle=gg;g2.fillRect(0,0,2,256);sc.background=new THREE.CanvasTexture(sk);sc.fog=new THREE.Fog(0x1a2538,12,70);{const p=[];for(let i=0;i<400;i++){const a=Math.random()*6.28,e=Math.random()*1.3+.15,r=150;p.push(Math.cos(a)*Math.cos(e)*r,Math.sin(e)*r,Math.sin(a)*Math.cos(e)*r)}const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.Float32BufferAttribute(p,3));sc.add(new THREE.Points(sg,new THREE.PointsMaterial({color:0xffffff,size:1.6,sizeAttenuation:false,fog:false})));const mn=new THREE.Mesh(new THREE.SphereGeometry(7,12,10),new THREE.MeshBasicMaterial({color:0xe8f0ff,fog:false}));mn.position.set(-70,80,-110);sc.add(mn)}
